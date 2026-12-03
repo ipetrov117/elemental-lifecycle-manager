@@ -93,8 +93,15 @@ type HelmChartConfig struct {
 
 // RuntimeConfig specifies any upgrade configuration provided by the user at runtime.
 type RuntimeConfig struct {
-	DrainOpts  *DrainOpts
-	HelmCharts map[string]RuntimeHelmChartConfig
+	DrainOpts      *DrainOpts
+	HelmCharts     map[string]RuntimeHelmChartConfig
+	DisableUpgrade DisableUpgrade
+}
+
+type DisableUpgrade struct {
+	OS   bool
+	K8s  bool
+	Helm bool
 }
 
 // ConfigError specifies an error caused by invalid upgrade configuration coming either from runtime
@@ -133,38 +140,49 @@ func NewConfig(manifest *resolver.ResolvedManifest, releaseVersion string, relea
 		return nil, fmt.Errorf("core platform manifest is required")
 	}
 
-	core := manifest.CorePlatform
-	ref, err := name.NewTag(core.Components.OperatingSystem.Image.Base, name.WeakValidation)
-	if err != nil {
-		return nil, fmt.Errorf("parsing OS image %q: %w", core.Components.OperatingSystem.Image.Base, err)
+	if runtimeConfig == nil {
+		runtimeConfig = &RuntimeConfig{}
 	}
 
+	core := manifest.CorePlatform
 	config := &Config{
 		ReleaseNamespacedName: releaseNN,
 		ReleaseVersion:        releaseVersion,
-		OS: &OSConfig{
+	}
+
+	if !runtimeConfig.DisableUpgrade.OS {
+		ref, err := name.NewTag(core.Components.OperatingSystem.Image.Base, name.WeakValidation)
+		if err != nil {
+			return nil, fmt.Errorf("parsing OS image %q: %w", core.Components.OperatingSystem.Image.Base, err)
+		}
+
+		config.OS = &OSConfig{
 			Image:     core.Components.OperatingSystem.Image.Base,
 			Version:   ref.TagStr(),
 			DrainOpts: runtimeConfig.DrainOpts,
-		},
+		}
 	}
 
-	config.Kubernetes = &KubernetesConfig{
-		Image:     core.Components.Kubernetes.Image,
-		Version:   core.Components.Kubernetes.Version,
-		DrainOpts: runtimeConfig.DrainOpts,
+	if !runtimeConfig.DisableUpgrade.K8s {
+		config.Kubernetes = &KubernetesConfig{
+			Image:     core.Components.Kubernetes.Image,
+			Version:   core.Components.Kubernetes.Version,
+			DrainOpts: runtimeConfig.DrainOpts,
+		}
 	}
 
-	var solutionCharts *api.Helm
-	if manifest.SolutionExtension != nil {
-		solutionCharts = manifest.SolutionExtension.Components.Helm
-	}
+	if !runtimeConfig.DisableUpgrade.Helm {
+		var solutionCharts *api.Helm
+		if manifest.SolutionExtension != nil {
+			solutionCharts = manifest.SolutionExtension.Components.Helm
+		}
 
-	config.HelmCharts, err = parseHelmCharts(core.Components.Helm, solutionCharts, runtimeConfig.HelmCharts)
-	if err != nil {
-		return nil, err
+		var err error
+		config.HelmCharts, err = parseHelmCharts(core.Components.Helm, solutionCharts, runtimeConfig.HelmCharts)
+		if err != nil {
+			return nil, err
+		}
 	}
-
 	return config, nil
 }
 

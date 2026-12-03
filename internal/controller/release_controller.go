@@ -241,6 +241,14 @@ func (r *ReleaseReconciler) confirmTakeover(status *upgrade.PhaseStatus, config 
 	return status
 }
 
+// disableUpgrade returns the components whose upgrade has been disabled in the Release.
+func disableUpgrade(release *lifecyclev1alpha1.Release) upgrade.DisableUpgrade {
+	if d := release.Spec.DisableUpgrade; d != nil {
+		return upgrade.DisableUpgrade(*d)
+	}
+	return upgrade.DisableUpgrade{}
+}
+
 func runtimeHelmChartConfigs(release *lifecyclev1alpha1.Release) map[string]upgrade.RuntimeHelmChartConfig {
 	componentConfig := release.Spec.ComponentConfig
 	if componentConfig == nil {
@@ -434,7 +442,7 @@ func (r *ReleaseReconciler) parseUpgradeConfig(ctx context.Context, manifest *re
 	return upgrade.NewConfig(manifest,
 		release.Spec.Version,
 		types.NamespacedName{Name: release.Name, Namespace: release.Namespace},
-		&upgrade.RuntimeConfig{DrainOpts: opts, HelmCharts: runtimeCharts})
+		&upgrade.RuntimeConfig{DrainOpts: opts, HelmCharts: runtimeCharts, DisableUpgrade: disableUpgrade(release)})
 }
 
 // handleSUCOwner determines which is the owner of the system-upgrade-controller. If Rancher is deployed, then

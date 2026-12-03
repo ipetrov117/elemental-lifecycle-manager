@@ -22,6 +22,7 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apimeta "k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -110,7 +111,12 @@ func (r *ReleaseValidator) ValidateUpdate(ctx context.Context, oldRelease, newRe
 
 		switch indicator {
 		case 0:
-			return nil, fmt.Errorf("any edits over %q must come with an increment of the version", newRelease.Name)
+			// Allow same-version edits that only toggle component upgrades, enabling staged rollouts of a release.
+			oldSpec, newSpec := oldRelease.Spec.DeepCopy(), newRelease.Spec.DeepCopy()
+			oldSpec.DisableUpgrade, newSpec.DisableUpgrade = nil, nil
+			if !equality.Semantic.DeepEqual(oldSpec, newSpec) {
+				return nil, fmt.Errorf("any edits over %q must come with an increment of the version", newRelease.Name)
+			}
 		case -1:
 			return nil, fmt.Errorf("new version must be greater than the currently applied one (%q)", oldRelease.Status.Version)
 		}

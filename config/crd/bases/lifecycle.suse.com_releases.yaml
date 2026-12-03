@@ -105,6 +105,19 @@ spec:
                 description: DisableDrain specifies whether nodes drain should be
                   disabled.
                 type: boolean
+              disableUpgrade:
+                properties:
+                  helm:
+                    type: boolean
+                  kubernetes:
+                    type: boolean
+                  os:
+                    type: boolean
+                required:
+                - helm
+                - kubernetes
+                - os
+                type: object
               registry:
                 description: Registry specifies an OCI registry to fetch release metadata
                   from.

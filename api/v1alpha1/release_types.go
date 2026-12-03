@@ -104,6 +104,14 @@ type ReleaseSpec struct {
 	// defined in the target release.
 	// +optional
 	ComponentConfig *ComponentConfig `json:"componentConfiguration"`
+	// +optional
+	DisableUpgrade *DisableUpgrade `json:"disableUpgrade"`
+}
+
+type DisableUpgrade struct {
+	OS   bool `json:"os"`
+	K8s  bool `json:"kubernetes"`
+	Helm bool `json:"helm"`
 }
 
 // +kubebuilder:pruning:PreserveUnknownFields
